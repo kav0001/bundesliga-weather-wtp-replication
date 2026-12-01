@@ -122,87 +122,107 @@ p5 <- ggplot(df_reg %>% sample_n(3000), aes(x = temp_mean, y = sunshine_h, color
 ggsave(file.path(FIG_DIR, "fig5_temp_sunshine.png"), p5, width = 7, height = 4, dpi = 150)
 
 # ============================================================
-# Figure 6: stadium location map
+# Figure 6: weather-station coverage map
 # ============================================================
+# One point per DWD station actually matched to a regression-sample match
+# day (45 stations total), not one point per stadium name: many
+# differently-named or renamed grounds share the same nearest station, so a
+# per-stadium map either overplots identical points or - if hand-curated
+# down to a manageable subset - ends up covering far more of BL1 than BL2
+# (BL2 has many more distinct venues across 23 seasons of promotion/
+# relegation churn than BL1's smaller, more stable set), which understates
+# BL2's actual geographic footprint. Station-level aggregation, sized by
+# match count, avoids both problems.
 
-stadiums <- tribble(
-  ~Stadium, ~lat, ~lon, ~city, ~div,
-  # BL1
-  "Allianz Arena", 48.219, 11.625, "München", "BL1",
-  "SIGNAL IDUNA PARK", 51.493, 7.452, "Dortmund", "BL1",
-  "Olympiastadion Berlin", 52.515, 13.240, "Berlin", "BL1",
-  "Olympiastadion München", 48.174, 11.547, "München", "BL1",
-  "RheinEnergieSTADION", 50.933, 6.875, "Köln", "BL1",
-  "Volksparkstadion", 53.587, 9.900, "Hamburg", "BL1",
-  "AOL Arena", 53.587, 9.900, "Hamburg", "BL1",
-  "Volksparkstadion Hamburg", 53.587, 9.900, "Hamburg", "BL1",
-  "BayArena", 51.038, 7.002, "Leverkusen", "BL1",
-  "MHPArena Stuttgart", 48.792, 9.232, "Stuttgart", "BL1",
-  "Commerzbank Arena", 50.069, 8.645, "Frankfurt", "BL1",
-  "Deutsche Bank Park", 50.069, 8.645, "Frankfurt", "BL1",
-  "Europa-Park Stadion", 48.022, 7.893, "Freiburg", "BL1",
-  "Dreisamstadion", 48.006, 7.893, "Freiburg", "BL1",
-  "Volkswagen Arena", 52.434, 10.804, "Wolfsburg", "BL1",
-  "Veltins-Arena", 51.555, 7.068, "Gelsenkirchen", "BL1",
-  "Arena AufSchalke", 51.555, 7.068, "Gelsenkirchen", "BL1",
-  "Parkstadion", 51.555, 7.068, "Gelsenkirchen", "BL1",
-  "MSV-Arena", 51.499, 6.765, "Duisburg", "BL1",
-  "LEAG Energie Stadion", 51.762, 14.329, "Cottbus", "BL1",
-  "Red Bull Arena", 51.346, 12.348, "Leipzig", "BL1",
-  "Max-Morlock-Stadion", 49.428, 11.124, "Nürnberg", "BL1",
-  "Mewa Arena", 49.984, 8.224, "Mainz", "BL1",
-  "Heinz-von-Heiden-Arena", 52.460, 9.468, "Hannover", "BL1",
-  "Fritz-Walter-Stadion", 49.481, 7.787, "Kaiserslautern", "BL1",
-  "Weserstadion", 53.066, 8.838, "Bremen", "BL1",
-  "Millerntor-Stadion", 53.554, 9.968, "Hamburg", "BL1",
-  "PreZero Arena", 49.238, 8.889, "Sinsheim", "BL1",
-  "Bökelberg", 51.171, 6.463, "Mönchengladbach", "BL1",
-  "Borussia-Park", 51.175, 6.386, "Mönchengladbach", "BL1",
-  "Audi Sportpark", 48.553, 10.890, "Ingolstadt", "BL1",
-  "BBBank Wildpark", 49.008, 8.416, "Karlsruhe", "BL1",
-  "Carl-Benz-Stadion", 49.470, 8.488, "Mannheim", "BL1",
-  "Merck-Stadion am Böllenfalltor", 49.867, 8.642, "Darmstadt", "BL1",
-  "Ostseestadion", 54.088, 12.146, "Rostock", "BL1",
-  "ESPRIT arena", 51.264, 6.733, "Düsseldorf", "BL1",
-  "Home Deluxe Arena", 51.560, 8.767, "Paderborn", "BL1",
-  "EINTRACHT-Stadion", 52.267, 10.527, "Braunschweig", "BL1",
-  # BL2 (representative sample of cities)
-  "Rudolf-Harbig-Stadion", 51.051, 13.739, "Dresden", "BL2",
-  "MDCC-Arena", 52.139, 11.619, "Magdeburg", "BL2",
-  "Holstein-Stadion", 54.312, 10.131, "Kiel", "BL2",
-  "Volksstadion", 54.088, 12.146, "Rostock", "BL2",
-  "Städtisches Stadion", 50.559, 12.139, "Zwickau", "BL2",
-  "Stadion Essen", 51.471, 7.002, "Essen", "BL2",
-  "Ruhrstadion", 51.483, 7.222, "Bochum", "BL2",
-  "SchücoArena", 52.022, 8.533, "Bielefeld", "BL2",
-  "Stadion an der Lohmühle", 53.868, 10.710, "Lübeck", "BL2",
-  "Carl-Zeiss-Jena Stadion", 50.927, 11.589, "Jena", "BL2",
-  "Donaustadion", 48.393, 9.988, "Ulm", "BL2",
-  "Sportpark Ronhof", 49.472, 10.963, "Fürth", "BL2",
-  "Grünwalder Stadion", 48.100, 11.548, "München", "BL2",
-  "Wohninvest WESERSTADION", 53.066, 8.838, "Bremen", "BL2",
-  "Städtisches Stadion Duisburg", 51.478, 6.763, "Duisburg", "BL2"
+df_map <- df %>% filter(Div %in% c("D1", "D2"), !is.na(station_id)) %>%
+  mutate(station_id = sprintf("%05d", as.integer(station_id)))
+
+station_counts <- df_map %>%
+  group_by(station_id) %>%
+  summarise(n_matches = n(), has_bl1 = any(Div == "D1"), has_bl2 = any(Div == "D2"), .groups = "drop") %>%
+  mutate(division = case_when(
+    has_bl1 & has_bl2 ~ "Both",
+    has_bl1           ~ "BL1 only",
+    TRUE              ~ "BL2 only"
+  ))
+
+# DWD station -> city -> coordinates, carried over from the station comments
+# in scripts/collection/download_weather.py / download_weather_bl2.py.
+station_city <- tribble(
+  ~station_id, ~lat, ~lon, ~city,
+  "01303", 51.46, 7.02,  "Essen",
+  "01420", 50.11, 8.68,  "Frankfurt",
+  "02667", 50.94, 6.96,  "Köln",
+  "03379", 48.14, 11.58, "München",
+  "03668", 49.45, 11.08, "Nürnberg",
+  "01975", 53.55, 10.00, "Hamburg",
+  "00433", 52.52, 13.40, "Berlin",
+  "04928", 48.78, 9.18,  "Stuttgart",
+  "00662", 52.27, 10.52, "Braunschweig",
+  "05064", 51.32, 6.53,  "Tönisvorst",
+  "00691", 53.08, 8.81,  "Bremen",
+  "01443", 47.99, 7.85,  "Freiburg",
+  "02014", 52.37, 9.73,  "Hannover",
+  "04371", 52.09, 8.75,  "Bad Salzuflen",
+  "01078", 51.23, 6.77,  "Düsseldorf",
+  "02486", 49.44, 7.77,  "Kaiserslautern",
+  "00232", 48.37, 10.90, "Augsburg",
+  "01255", 49.25, 8.88,  "Sinsheim",
+  "04177", 49.01, 8.40,  "Karlsruhe",
+  "00853", 50.83, 12.92, "Chemnitz",
+  "03137", 50.00, 8.27,  "Mainz",
+  "04271", 54.09, 12.14, "Rostock",
+  "00880", 51.76, 14.33, "Cottbus",
+  "05906", 49.49, 8.47,  "Mannheim",
+  "03028", 51.72, 8.75,  "Paderborn",
+  "02932", 51.34, 12.37, "Leipzig",
+  "02410", 48.76, 11.42, "Ingolstadt",
+  "01048", 51.05, 13.74, "Dresden",
+  "00003", 50.78, 6.08,  "Aachen",
+  "00042", 51.76, 7.89,  "Ahlen",
+  "03631", 52.28, 8.05,  "Osnabrück",
+  "02564", 54.32, 10.14, "Kiel",
+  "03761", 49.02, 12.10, "Regensburg",
+  "04313", 49.23, 7.00,  "Saarbrücken",
+  "03017", 50.36, 7.59,  "Koblenz",
+  "10971", 48.16, 12.83, "Burghausen",
+  "03126", 52.13, 11.64, "Magdeburg",
+  "02597", 50.93, 11.59, "Jena",
+  "01197", 48.96, 10.13, "Aalen",
+  "15000", 50.78, 6.08,  "Aachen",
+  "05705", 48.40, 9.99,  "Ulm",
+  "02522", 49.01, 8.40,  "Karlsruhe",
+  "05100", 49.75, 6.64,  "Trier",
+  "03811", 52.40, 13.06, "Potsdam",
+  "01161", 48.76, 11.42, "Ingolstadt",
 )
+
+stations <- station_counts %>% left_join(station_city, by = "station_id")
+missing_stations <- stations %>% filter(is.na(lat))
+if (nrow(missing_stations) > 0) {
+  warning("station_city is missing coordinates for: ", paste(missing_stations$station_id, collapse = ", "))
+}
+stations <- stations %>% filter(!is.na(lat))
 
 if (!requireNamespace("maps", quietly = TRUE)) install.packages("maps", repos = "https://cloud.r-project.org")
 library(maps)
 germany <- map_data("world", region = "Germany")
 
+division_colors_map <- c("BL1 only" = "#2A5C9A", "BL2 only" = "#CC3300", "Both" = "#6A3D9A")
+
 p6 <- ggplot() +
   geom_polygon(data = germany, aes(x = long, y = lat, group = group),
                fill = "grey90", color = "grey60", linewidth = 0.3) +
-  geom_point(data = stadiums, aes(x = lon, y = lat, color = div, shape = div), size = 2.5, alpha = 0.85) +
-  scale_color_manual(values = division_colors_short,
-                      labels = c("BL1" = "Bundesliga 1", "BL2" = "Bundesliga 2"), name = NULL) +
-  scale_shape_manual(values = c("BL1" = 16, "BL2" = 17),
-                      labels = c("BL1" = "Bundesliga 1", "BL2" = "Bundesliga 2"), name = NULL) +
+  geom_point(data = stations, aes(x = lon, y = lat, color = division, size = n_matches), alpha = 0.8) +
+  scale_color_manual(values = division_colors_map, name = NULL) +
+  scale_size_area(max_size = 9, name = "Matches\nper station") +
   coord_fixed(ratio = 1.5, xlim = c(5.5, 15.5), ylim = c(47, 55.5)) +
-  labs(title = "Stadium Locations - Bundesliga 1 & 2",
-       subtitle = "Venues matched to DWD weather stations (all BL1 venues; representative BL2 subset)") +
+  labs(title = "Weather Station Coverage - Bundesliga 1 & 2",
+       subtitle = sprintf("All %d DWD stations matched to a regression-sample match day; point size = matches at that station", nrow(stations))) +
   theme_thesis +
   theme(axis.title = element_blank(), axis.text = element_blank(), axis.ticks = element_blank(),
-        panel.grid = element_blank(), legend.position = c(0.15, 0.15))
-ggsave(file.path(FIG_DIR, "fig6_stadium_map.png"), p6, width = 7, height = 7.5, dpi = 150)
+        panel.grid = element_blank(), legend.position = "right")
+ggsave(file.path(FIG_DIR, "fig6_stadium_map.png"), p6, width = 8, height = 7.5, dpi = 150)
 
 # ============================================================
 # Figure 7: ticket price series
@@ -233,7 +253,7 @@ p7 <- ggplot(df_long, aes(x = year_start, y = price, color = Division, group = D
        subtitle = "Open circles mark the 2011/12-2018/19 linear-interpolation gap between observed endpoints",
        x = "Season (start year)", y = "Average ticket price (EUR)", color = NULL, shape = NULL) +
   theme_thesis
-ggsave(file.path(FIG_DIR, "fig7_ticket_prices.png"), p7, width = 7.5, height = 4.5, dpi = 150)
+ggsave(file.path(FIG_DIR, "fig7_ticket_prices.png"), p7, width = 9.5, height = 4.8, dpi = 150)
 
 # ============================================================
 # Figure 8: temperature bin coefficients (needs scripts/analysis/regression_robustness.R output)
